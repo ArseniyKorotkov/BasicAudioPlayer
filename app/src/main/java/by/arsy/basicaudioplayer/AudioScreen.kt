@@ -7,17 +7,19 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TweenSpec
-import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -27,15 +29,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.collections.getOrNull
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -44,41 +44,43 @@ fun AudioScreen(
     modifier: Modifier = Modifier,
     viewModel: AudioViewModel
 ) {
+    val coroutine = rememberCoroutineScope()
     val audioState by viewModel.audioState.collectAsState()
     val activity = LocalActivity.current
-    val textScroll = rememberLazyListState()
-    val translateTextScroll = rememberLazyListState()
-    val currentFirstItemIndex by remember(audioState.playedTime) {
-        derivedStateOf {
-            viewModel.text().indexOfFirst { it.endTime > audioState.playedTime }
-        }
-    }
-    var currentTextDuration by rememberSaveable { mutableIntStateOf(0) }
+    val textScroll = rememberScrollState()
+    val translateTextScroll = rememberScrollState()
 
-    LaunchedEffect(currentFirstItemIndex) {
-        currentFirstItemIndex.run {
-            driveTextScroll(
-                listState =  textScroll,
-                currentFirstItemIndex = currentFirstItemIndex,
-                text = viewModel.text(),
-                currentEndTime = audioState.endTime,
-                changeCurrentTextDuration = { currentTextDuration = it },
-                currentTextDuration = currentTextDuration,
-            )
-        }
-    }
+    LaunchedEffect(key1 = audioState.isRun) {
+        if (!audioState.isRun) return@LaunchedEffect
 
-    LaunchedEffect(currentFirstItemIndex) {
-        currentFirstItemIndex.run {
-            driveTextScroll(
-                listState = translateTextScroll,
-                currentFirstItemIndex = currentFirstItemIndex,
-                text = viewModel.text(),
-                currentEndTime = audioState.endTime,
-                changeCurrentTextDuration = { currentTextDuration = it },
-                currentTextDuration = currentTextDuration,
+        scrollToCurrentStatePosition(
+            textScroll = textScroll,
+            audioState = audioState
+        )
+
+        textScroll.animateScrollTo(
+            value = textScroll.maxValue,
+            animationSpec = TweenSpec(
+                durationMillis = (audioState.endTime - audioState.playedTime).toInt(),
+                easing = LinearEasing
             )
-        }
+        )
+    }
+    LaunchedEffect(key1 = audioState.isRun) {
+        if (!audioState.isRun) return@LaunchedEffect
+
+        scrollToCurrentStatePosition(
+            textScroll = translateTextScroll,
+            audioState = audioState
+        )
+
+        translateTextScroll.animateScrollTo(
+            value = translateTextScroll.maxValue,
+            animationSpec = TweenSpec(
+                durationMillis = (audioState.endTime - audioState.playedTime).toInt(),
+                easing = LinearEasing
+            )
+        )
     }
 
     DisposableEffect(key1 = audioState.isRun) {
@@ -93,7 +95,7 @@ fun AudioScreen(
     }
 
     Column(
-        modifier = modifier
+        modifier = modifier.padding(42.dp)
     ) {
         Button(
             onClick = {
@@ -117,6 +119,18 @@ fun AudioScreen(
             onValueChange = {
                 viewModel.startPlayedTimeChangeHandle()
                 viewModel.updateAudioPlayedTime(it.toLong() * 1000)
+                coroutine.launch {
+                    scrollToCurrentStatePosition(
+                        textScroll = textScroll,
+                        audioState = audioState
+                    )
+                }
+                coroutine.launch {
+                    scrollToCurrentStatePosition(
+                        textScroll = translateTextScroll,
+                        audioState = audioState
+                    )
+                }
             },
             onValueChangeFinished = {
                 viewModel.endPlayedTimeChangeHandle()
@@ -127,89 +141,84 @@ fun AudioScreen(
             text = "${audioState.playedTime.getTime()} / ${audioState.endTime.getTime()}"
         )
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 60.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            state = textScroll
-        ) {
-            items(
-                items = viewModel.text(),
-                key = { it.endTime }
-            ) {
-                val animateColorAsState by animateColorAsState(
-                    targetValue = if (viewModel.text().indexOf(it) > currentFirstItemIndex)
-                        Color.Gray else Color.White,
-                    animationSpec = TweenSpec(durationMillis = currentTextDuration)
-                )
-                Text(
-                    text = it.text,
-                    fontSize = 24.sp,
-                    color = animateColorAsState
-                )
+        val currentWordIndex by remember {
+            derivedStateOf {
+                viewModel.text().indexOfFirst { it.endTime > audioState.playedTime }
             }
         }
+
+
+        ScrollText(
+            wordList = viewModel.text().map { it.text },
+            currentWordIndex = currentWordIndex,
+            scrollState = textScroll,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.4f)
+
+        )
 
         Spacer(modifier = Modifier.height(40.dp))
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 60.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            state = translateTextScroll
-        ) {
-            items(
-                items = viewModel.text(),
-                key = { it.endTime }
-            ) {
-                val animateColorAsState by animateColorAsState(
-                    targetValue = if (viewModel.text().indexOf(it) > currentFirstItemIndex)
-                        Color.Gray else Color.White,
-                    animationSpec = TweenSpec(durationMillis = currentTextDuration)
-                )
-                Text(
-                    text = it.translatedText,
-                    fontSize = 24.sp,
-                    color = animateColorAsState
-                )
-            }
-        }
+        ScrollText(
+            wordList = viewModel.text().map { it.translatedText },
+            currentWordIndex = currentWordIndex,
+            scrollState = translateTextScroll,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.4f)
+
+        )
     }
 
 }
 
-private fun Long.getTime(): String {
-    return formatElapsedTime( /* elapsedSeconds = */ this / 1000)
+@Composable
+fun ScrollText(
+    wordList: List<String>,
+    currentWordIndex: Int,
+    scrollState: ScrollState,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val halfHeight = maxHeight / 2
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(state = scrollState)
+                .padding(vertical = halfHeight)
+        ) {
+            wordList.forEachIndexed { index, text ->
+                val wordColor = animateColorAsState(
+                    targetValue = when {
+                        currentWordIndex == index -> Color.Black
+                        currentWordIndex > index -> Color.LightGray
+                        else -> Color.Gray
+                    },
+                    animationSpec = tween(durationMillis = 30),
+                    label = "wordColor"
+                )
+                Text(
+                    text = text,
+                    color = wordColor.value
+                )
+            }
+        }
+    }
 }
 
-private suspend fun driveTextScroll(
-    listState: LazyListState,
-    currentFirstItemIndex: Int,
-    text: List<HistoryStorage.TextEntity>,
-    currentEndTime: Long,
-    changeCurrentTextDuration: (Int) -> Unit,
-    currentTextDuration: Int,
+
+private suspend fun scrollToCurrentStatePosition(
+    textScroll: ScrollState,
+    audioState: AudioState
 ) {
-    val scrollInfo = listState.layoutInfo
-    val currentTextView = scrollInfo.visibleItemsInfo
-        .firstOrNull { it.index == currentFirstItemIndex }
+    val scrollMax = textScroll.maxValue
+    val currentPosition = scrollMax / (audioState.endTime * 1f / audioState.playedTime)
+    textScroll.scrollTo(currentPosition.toInt())
+}
 
-    currentTextView?.run {
-        val currentText = text[currentTextView.index].endTime
-        val nextText = text
-            .getOrNull(currentTextView.index + 1)?.endTime
-            ?: currentEndTime
-
-        changeCurrentTextDuration.invoke((nextText - currentText).toInt() + 240)
-        listState.animateScrollBy(
-            value = currentTextView.offset.toFloat(),
-            animationSpec = TweenSpec(
-                durationMillis = currentTextDuration,
-                easing = LinearEasing
-            )
-        )
-    } ?: listState.animateScrollToItem(
-        index = currentFirstItemIndex,
-        scrollOffset = 0
-    )
+private fun Long.getTime(): String {
+    return formatElapsedTime( /* elapsedSeconds = */ this / 1000)
 }
