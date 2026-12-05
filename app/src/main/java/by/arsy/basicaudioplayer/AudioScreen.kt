@@ -50,38 +50,14 @@ fun AudioScreen(
     val textScroll = rememberScrollState()
     val translateTextScroll = rememberScrollState()
 
-    LaunchedEffect(key1 = audioState.isRun) {
-        if (!audioState.isRun) return@LaunchedEffect
-
-        scrollToCurrentStatePosition(
-            textScroll = textScroll,
-            audioState = audioState
-        )
-
-        textScroll.animateScrollTo(
-            value = textScroll.maxValue,
-            animationSpec = TweenSpec(
-                durationMillis = (audioState.endTime - audioState.playedTime).toInt(),
-                easing = LinearEasing
-            )
-        )
-    }
-    LaunchedEffect(key1 = audioState.isRun) {
-        if (!audioState.isRun) return@LaunchedEffect
-
-        scrollToCurrentStatePosition(
-            textScroll = translateTextScroll,
-            audioState = audioState
-        )
-
-        translateTextScroll.animateScrollTo(
-            value = translateTextScroll.maxValue,
-            animationSpec = TweenSpec(
-                durationMillis = (audioState.endTime - audioState.playedTime).toInt(),
-                easing = LinearEasing
-            )
-        )
-    }
+    AutoScrollLaunch(
+        scrollState = textScroll,
+        audioState = audioState,
+    )
+    AutoScrollLaunch(
+        scrollState = translateTextScroll,
+        audioState = audioState,
+    )
 
     DisposableEffect(key1 = audioState.isRun) {
         val window = activity?.window
@@ -121,13 +97,13 @@ fun AudioScreen(
                 viewModel.updateAudioPlayedTime(it.toLong() * 1000)
                 coroutine.launch {
                     scrollToCurrentStatePosition(
-                        textScroll = textScroll,
+                        scrollState = textScroll,
                         audioState = audioState
                     )
                 }
                 coroutine.launch {
                     scrollToCurrentStatePosition(
-                        textScroll = translateTextScroll,
+                        scrollState = translateTextScroll,
                         audioState = audioState
                     )
                 }
@@ -174,6 +150,36 @@ fun AudioScreen(
 }
 
 @Composable
+fun AutoScrollLaunch(
+    scrollState: ScrollState,
+    audioState: AudioState
+) {
+    LaunchedEffect(key1 = audioState.isRun) {
+        if (!audioState.isRun) return@LaunchedEffect
+
+        scrollToCurrentStatePosition(
+            scrollState = scrollState,
+            audioState = audioState
+        )
+
+        scrollState.animateScrollTo(
+            value = scrollState.maxValue,
+            animationSpec = TweenSpec(
+                durationMillis = (audioState.endTime - audioState.playedTime).toInt(),
+                easing = LinearEasing
+            )
+        )
+    }
+
+    LaunchedEffect(key1 = scrollState.maxValue) {
+        scrollToCurrentStatePosition(
+            scrollState = scrollState,
+            audioState = audioState
+        )
+    }
+}
+
+@Composable
 fun ScrollText(
     wordList: List<String>,
     currentWordIndex: Int,
@@ -211,12 +217,12 @@ fun ScrollText(
 
 
 private suspend fun scrollToCurrentStatePosition(
-    textScroll: ScrollState,
+    scrollState: ScrollState,
     audioState: AudioState
 ) {
-    val scrollMax = textScroll.maxValue
+    val scrollMax = scrollState.maxValue
     val currentPosition = scrollMax / (audioState.endTime * 1f / audioState.playedTime)
-    textScroll.scrollTo(currentPosition.toInt())
+    scrollState.scrollTo(currentPosition.toInt())
 }
 
 private fun Long.getTime(): String {
