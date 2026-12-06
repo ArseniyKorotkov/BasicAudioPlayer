@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -33,22 +34,22 @@ class AudioViewModel(val historyStorage: HistoryStorage) : ViewModel() {
         exoPlayer = ExoPlayer.Builder(context).build().apply {
             addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    _audioState.value = _audioState.value.copy(isRun = isPlaying)
+                    syncPlayerState()
                     updateCurrentPositon()
-                    updateEndPosition()
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    _audioState.value = _audioState.value.copy(
-                        isLoad = playbackState == Player.STATE_BUFFERING
-                    )
+                    syncPlayerState()
+                    if (playbackState == Player.STATE_READY) {
+                        updateEndPosition()
+                    }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
                     Log.e(LOG_TAG, "Ошибка ExoPlayer: ${error.message}", error)
+                    _audioState.update { it.copy(playState = PlayState.Error) }
                 }
             })
-
         }
     }
 
@@ -63,13 +64,22 @@ class AudioViewModel(val historyStorage: HistoryStorage) : ViewModel() {
         }
     }
 
+    private fun Player.syncPlayerState() {
+        val newState = when {
+            playbackState == Player.STATE_BUFFERING -> PlayState.Loading
+            isPlaying -> PlayState.Running
+            else -> PlayState.Paused
+        }
+        _audioState.update { it.copy(playState = newState) }
+    }
+
     private fun updateCurrentPositon() {
         viewModelScope.launch {
             _audioState
-                .map { it.isRun }
+                .map { it.playState }
                 .distinctUntilChanged()
-                .collectLatest { isPlaying ->
-                    while (isPlaying) {
+                .collectLatest { playState ->
+                    while (playState == PlayState.Running) {
                         if (!_audioState.value.isPlayedTimeChangeHandle) {
                             exoPlayer?.currentPosition?.let {
                                 updateAudioPlayedTime(it)

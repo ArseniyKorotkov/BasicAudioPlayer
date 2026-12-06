@@ -52,20 +52,20 @@ fun AudioScreen(
 
     AutoScrollLaunch(
         scrollState = textScroll,
-        isPlayerRun = audioState.isRun,
+        playState = audioState.playState,
         playedTime = audioState.playedTime,
         endTime = audioState.endTime,
     )
     AutoScrollLaunch(
         scrollState = translateTextScroll,
-        isPlayerRun = audioState.isRun,
+        playState = audioState.playState,
         playedTime = audioState.playedTime,
         endTime = audioState.endTime,
     )
 
-    DisposableEffect(key1 = audioState.isRun) {
+    DisposableEffect(key1 = audioState.playState) {
         val window = activity?.window
-        if (audioState.isRun) {
+        if (audioState.playState is PlayState.Running) {
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
@@ -80,7 +80,7 @@ fun AudioScreen(
         Button(
             onClick = {
                 viewModel.initPlayer(context = context)
-                if (audioState.isRun) {
+                if (audioState.playState is PlayState.Running) {
                     viewModel.stopAudio()
                 } else {
                     viewModel.play()
@@ -88,8 +88,11 @@ fun AudioScreen(
             }
         ) {
             Text(
-                text = if (audioState.isRun) "||" else {
-                    if (audioState.isLoad) "o" else ">"
+                text = when(audioState.playState) {
+                    PlayState.Running -> "||"
+                    PlayState.Paused -> ">"
+                    PlayState.Loading -> "o"
+                    PlayState.Error -> "X"
                 },
                 fontSize = 42.sp
             )
@@ -158,12 +161,12 @@ fun AudioScreen(
 @Composable
 fun AutoScrollLaunch(
     scrollState: ScrollState,
-    isPlayerRun: Boolean,
+    playState: PlayState,
     playedTime: Long,
     endTime: Long
 ) {
-    LaunchedEffect(key1 = isPlayerRun) {
-        if (!isPlayerRun) return@LaunchedEffect
+    LaunchedEffect(key1 = playState) {
+        if (playState !is PlayState.Running) return@LaunchedEffect
 
         scrollToCurrentStatePosition(
             scrollState = scrollState,
