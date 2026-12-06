@@ -1,27 +1,15 @@
-package by.arsy.basicaudioplayer
+package by.arsy.basicaudioplayer.ui.screen
 
 import android.content.Context
-import android.text.format.DateUtils.formatElapsedTime
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TweenSpec
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,11 +18,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import by.arsy.basicaudioplayer.AudioViewModel
 import kotlinx.coroutines.launch
 
 
@@ -91,7 +77,6 @@ fun AudioScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.4f)
-
         )
 
         PlayerDriver(
@@ -130,14 +115,12 @@ fun AudioScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.4f)
-
         )
     }
-
 }
 
 @Composable
-fun AutoScrollLaunch(
+private fun AutoScrollLaunch(
     scrollState: ScrollState,
     playState: PlayState,
     playedTime: Long,
@@ -170,90 +153,6 @@ fun AutoScrollLaunch(
     }
 }
 
-@Composable
-fun PlayerDriver(
-    playState: PlayState,
-    playedTime: Long,
-    endTime: Long,
-    initPlayer: () -> Unit,
-    playerPlay: () -> Unit,
-    playerStop: () -> Unit,
-    handleUpdatePlayedTime: (Long) -> Unit,
-    finishHandleUpdatePlayedTime: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-    ) {
-        Button(
-            onClick = {
-                initPlayer()
-                if (playState is PlayState.Running) playerStop()
-                else playerPlay()
-            }
-        ) {
-            Text(
-                text = when(playState) {
-                    PlayState.Running -> "||"
-                    PlayState.Paused -> ">"
-                    PlayState.Loading -> "o"
-                    PlayState.Error -> "X"
-                },
-                fontSize = 42.sp
-            )
-        }
-        Slider(
-            value = playedTime / 1000f,
-            onValueChange = { handleUpdatePlayedTime(it.toLong() * 1000) },
-            onValueChangeFinished = finishHandleUpdatePlayedTime,
-            valueRange = 0f..endTime / 1000f,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = "${playedTime.getTime()} / ${endTime.getTime()}",
-            softWrap = false,
-        )
-    }
-}
-
-@Composable
-fun ScrollText(
-    wordList: List<String>,
-    currentWordIndex: Int,
-    scrollState: ScrollState,
-    modifier: Modifier = Modifier
-) {
-    BoxWithConstraints(modifier = modifier) {
-        val halfHeight = maxHeight / 2
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(state = scrollState)
-                .padding(vertical = halfHeight)
-        ) {
-            wordList.forEachIndexed { index, text ->
-                val wordColor = animateColorAsState(
-                    targetValue = when {
-                        currentWordIndex == index -> Color.Black
-                        currentWordIndex > index -> Color.LightGray
-                        else -> Color.Gray
-                    },
-                    animationSpec = tween(durationMillis = 30),
-                    label = "wordColor"
-                )
-                Text(
-                    text = text,
-                    color = wordColor.value
-                )
-            }
-        }
-    }
-}
-
 
 private suspend fun scrollToCurrentStatePosition(
     scrollState: ScrollState,
@@ -263,8 +162,4 @@ private suspend fun scrollToCurrentStatePosition(
     val scrollMax = scrollState.maxValue
     val currentPosition = scrollMax / (endTime * 1f / playedTime)
     scrollState.scrollTo(currentPosition.toInt())
-}
-
-private fun Long.getTime(): String {
-    return formatElapsedTime( /* elapsedSeconds = */ this / 1000)
 }

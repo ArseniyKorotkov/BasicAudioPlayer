@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import by.arsy.basicaudioplayer.ui.screen.AudioScreen
 import by.arsy.basicaudioplayer.ui.theme.BasicAudioPlayerTheme
 
 class MainActivity : ComponentActivity() {

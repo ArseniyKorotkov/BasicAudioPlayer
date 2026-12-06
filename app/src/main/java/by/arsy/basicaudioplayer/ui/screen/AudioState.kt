@@ -1,4 +1,4 @@
-package by.arsy.basicaudioplayer
+package by.arsy.basicaudioplayer.ui.screen
 
 data class AudioState(
     val playState: PlayState = PlayState.Paused,
