@@ -13,10 +13,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +30,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -75,57 +75,8 @@ fun AudioScreen(
     }
 
     Column(
-        modifier = modifier.padding(42.dp)
+        modifier = modifier.padding(16.dp)
     ) {
-        Button(
-            onClick = {
-                viewModel.initPlayer(context = context)
-                if (audioState.playState is PlayState.Running) {
-                    viewModel.stopAudio()
-                } else {
-                    viewModel.play()
-                }
-            }
-        ) {
-            Text(
-                text = when(audioState.playState) {
-                    PlayState.Running -> "||"
-                    PlayState.Paused -> ">"
-                    PlayState.Loading -> "o"
-                    PlayState.Error -> "X"
-                },
-                fontSize = 42.sp
-            )
-        }
-        Slider(
-            value = audioState.playedTime / 1000f,
-            onValueChange = {
-                viewModel.startPlayedTimeChangeHandle()
-                viewModel.updateAudioPlayedTime(it.toLong() * 1000)
-                coroutine.launch {
-                    scrollToCurrentStatePosition(
-                        scrollState = textScroll,
-                        playedTime = audioState.playedTime,
-                        endTime = audioState.endTime,
-                    )
-                }
-                coroutine.launch {
-                    scrollToCurrentStatePosition(
-                        scrollState = translateTextScroll,
-                        playedTime = audioState.playedTime,
-                        endTime = audioState.endTime,
-                    )
-                }
-            },
-            onValueChangeFinished = {
-                viewModel.endPlayedTimeChangeHandle()
-            },
-            valueRange = 0f..audioState.endTime / 1000f
-        )
-        Text(
-            text = "${audioState.playedTime.getTime()} / ${audioState.endTime.getTime()}"
-        )
-
         val currentWordIndex by remember {
             derivedStateOf {
                 viewModel.text().indexOfFirst { it.endTime > audioState.playedTime }
@@ -143,7 +94,34 @@ fun AudioScreen(
 
         )
 
-        Spacer(modifier = Modifier.height(40.dp))
+        PlayerDriver(
+            playState = audioState.playState,
+            playedTime = audioState.playedTime,
+            endTime = audioState.endTime,
+            initPlayer = { viewModel.initPlayer(context = context) },
+            playerPlay = { viewModel.play() },
+            playerStop = { viewModel.stopAudio() },
+            handleUpdatePlayedTime = {
+                viewModel.startPlayedTimeChangeHandle()
+                viewModel.updateAudioPlayedTime(it)
+                coroutine.launch {
+                    scrollToCurrentStatePosition(
+                        scrollState = textScroll,
+                        playedTime = audioState.playedTime,
+                        endTime = audioState.endTime,
+                    )
+                }
+                coroutine.launch {
+                    scrollToCurrentStatePosition(
+                        scrollState = translateTextScroll,
+                        playedTime = audioState.playedTime,
+                        endTime = audioState.endTime,
+                    )
+                }
+            },
+            finishHandleUpdatePlayedTime = { viewModel.endPlayedTimeChangeHandle() },
+            modifier = Modifier.fillMaxWidth()
+        )
 
         ScrollText(
             wordList = viewModel.text().map { it.translatedText },
@@ -188,6 +166,54 @@ fun AutoScrollLaunch(
             scrollState = scrollState,
             playedTime = playedTime,
             endTime = endTime,
+        )
+    }
+}
+
+@Composable
+fun PlayerDriver(
+    playState: PlayState,
+    playedTime: Long,
+    endTime: Long,
+    initPlayer: () -> Unit,
+    playerPlay: () -> Unit,
+    playerStop: () -> Unit,
+    handleUpdatePlayedTime: (Long) -> Unit,
+    finishHandleUpdatePlayedTime: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+    ) {
+        Button(
+            onClick = {
+                initPlayer()
+                if (playState is PlayState.Running) playerStop()
+                else playerPlay()
+            }
+        ) {
+            Text(
+                text = when(playState) {
+                    PlayState.Running -> "||"
+                    PlayState.Paused -> ">"
+                    PlayState.Loading -> "o"
+                    PlayState.Error -> "X"
+                },
+                fontSize = 42.sp
+            )
+        }
+        Slider(
+            value = playedTime / 1000f,
+            onValueChange = { handleUpdatePlayedTime(it.toLong() * 1000) },
+            onValueChangeFinished = finishHandleUpdatePlayedTime,
+            valueRange = 0f..endTime / 1000f,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "${playedTime.getTime()} / ${endTime.getTime()}",
+            softWrap = false,
         )
     }
 }
