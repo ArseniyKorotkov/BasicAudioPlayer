@@ -5,10 +5,11 @@ import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TweenSpec
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,17 +32,27 @@ fun AudioScreen(
     val coroutine = rememberCoroutineScope()
     val audioState by viewModel.audioState.collectAsState()
     val activity = LocalActivity.current
-    val textScroll = rememberScrollState()
-    val translateTextScroll = rememberScrollState()
+    val textScroll = rememberLazyListState()
+    val translateTextScroll = rememberLazyListState()
+    val currentTextIndex by remember {
+        derivedStateOf {
+            val index = viewModel.text().indexOfLast { it.endTime < audioState.playedTime }
+            if (index < 0) 0 else index
+        }
+    }
 
     AutoScrollLaunch(
         scrollState = textScroll,
+        current = currentTextIndex,
+        last = viewModel.text().size,
         playState = audioState.playState,
         playedTime = audioState.playedTime,
         endTime = audioState.endTime,
     )
     AutoScrollLaunch(
         scrollState = translateTextScroll,
+        current = currentTextIndex,
+        last = viewModel.text().size,
         playState = audioState.playState,
         playedTime = audioState.playedTime,
         endTime = audioState.endTime,
@@ -67,7 +78,8 @@ fun AudioScreen(
 
 
         ScrollText(
-            wordList = viewModel.text().map { it.text },
+            wordList = viewModel.text(),
+            takeText = { it.text },
             currentWordIndex = currentWordIndex,
             scrollState = textScroll,
             modifier = Modifier
@@ -85,19 +97,12 @@ fun AudioScreen(
             handleUpdatePlayedTime = {
                 viewModel.startPlayedTimeChangeHandle()
                 viewModel.updateAudioPlayedTime(it)
+
                 coroutine.launch {
-                    scrollToCurrentStatePosition(
-                        scrollState = textScroll,
-                        playedTime = audioState.playedTime,
-                        endTime = audioState.endTime,
-                    )
+                    textScroll.animateScrollToItem(index = currentTextIndex)
                 }
                 coroutine.launch {
-                    scrollToCurrentStatePosition(
-                        scrollState = translateTextScroll,
-                        playedTime = audioState.playedTime,
-                        endTime = audioState.endTime,
-                    )
+                    translateTextScroll.animateScrollToItem(index = currentTextIndex)
                 }
             },
             finishHandleUpdatePlayedTime = { viewModel.endPlayedTimeChangeHandle() },
@@ -105,7 +110,8 @@ fun AudioScreen(
         )
 
         ScrollText(
-            wordList = viewModel.text().map { it.translatedText },
+            wordList = viewModel.text(),
+            takeText = { it.translatedText },
             currentWordIndex = currentWordIndex,
             scrollState = translateTextScroll,
             modifier = Modifier
@@ -117,7 +123,9 @@ fun AudioScreen(
 
 @Composable
 private fun AutoScrollLaunch(
-    scrollState: ScrollState,
+    scrollState: LazyListState,
+    current: Int,
+    last: Int,
     playState: PlayState,
     playedTime: Long,
     endTime: Long
@@ -125,37 +133,15 @@ private fun AutoScrollLaunch(
     LaunchedEffect(key1 = playState) {
         if (playState !is PlayState.Running) return@LaunchedEffect
 
-        scrollToCurrentStatePosition(
-            scrollState = scrollState,
-            playedTime = playedTime,
-            endTime = endTime,
-        )
+        scrollState.animateScrollToItem(index = current)
 
-        scrollState.animateScrollTo(
-            value = scrollState.maxValue,
+        val offset = scrollState.layoutInfo.visibleItemsInfo.first().size
+        scrollState.animateScrollBy(
+            value = offset * (last - current).toFloat(),
             animationSpec = TweenSpec(
                 durationMillis = (endTime - playedTime).toInt(),
                 easing = LinearEasing
             )
         )
     }
-
-    LaunchedEffect(key1 = scrollState.maxValue) {
-        scrollToCurrentStatePosition(
-            scrollState = scrollState,
-            playedTime = playedTime,
-            endTime = endTime,
-        )
-    }
-}
-
-
-private suspend fun scrollToCurrentStatePosition(
-    scrollState: ScrollState,
-    playedTime: Long,
-    endTime: Long
-) {
-    val scrollMax = scrollState.maxValue
-    val currentPosition = scrollMax / (endTime * 1f / playedTime)
-    scrollState.scrollTo(currentPosition.toInt())
 }
