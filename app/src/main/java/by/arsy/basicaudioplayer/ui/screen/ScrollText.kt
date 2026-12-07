@@ -9,11 +9,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 
 @Composable
@@ -36,15 +37,16 @@ fun ScrollText(
             wordList.forEachIndexed { index, text ->
                 val wordColor = animateColorAsState(
                     targetValue = when {
-                        currentWordIndex == index -> Color.Black
-                        currentWordIndex > index -> Color.LightGray
-                        else -> Color.Gray
+                        currentWordIndex == index -> MaterialTheme.colorScheme.primary
+                        currentWordIndex > index -> MaterialTheme.colorScheme.outlineVariant
+                        else -> MaterialTheme.colorScheme.inversePrimary
                     },
                     animationSpec = tween(durationMillis = 30),
                     label = "wordColor"
                 )
                 Text(
                     text = text,
+                    fontSize = 24.sp,
                     color = wordColor.value
                 )
             }
