@@ -27,7 +27,6 @@ fun PlayerDriver(
     playState: PlayState,
     playedTime: Long,
     endTime: Long,
-    initPlayer: () -> Unit,
     playerPlay: () -> Unit,
     playerStop: () -> Unit,
     handleUpdatePlayedTime: (Long) -> Unit,
@@ -62,7 +61,6 @@ fun PlayerDriver(
                     .size(controlPlaceSize)
                     .clip(shape = CircleShape)
                     .clickable {
-                        initPlayer()
                         if (playState is PlayState.Running) playerStop()
                         else playerPlay()
                     }

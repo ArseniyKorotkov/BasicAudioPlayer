@@ -23,13 +23,15 @@ class MainActivity : ComponentActivity() {
             BasicAudioPlayerTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     AudioScreen(
-                        context = applicationContext,
                         modifier = Modifier
                             .padding(paddingValues = innerPadding)
                             .padding(all = 16.dp),
                         viewModel = viewModel(factory = viewModelFactory {
                             initializer {
-                                AudioViewModel(historyStorage = HistoryStorage())
+                                AudioViewModel(
+                                    historyStorage = HistoryStorage(),
+                                    audioPlayer = AudioPlayer(context = applicationContext)
+                                )
                             }
                         })
                     )

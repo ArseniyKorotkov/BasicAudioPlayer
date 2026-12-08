@@ -1,6 +1,5 @@
 package by.arsy.basicaudioplayer.ui.screen
 
-import android.content.Context
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.LinearEasing
@@ -25,7 +24,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AudioScreen(
-    context: Context,
     modifier: Modifier = Modifier,
     viewModel: AudioViewModel
 ) {
@@ -91,7 +89,6 @@ fun AudioScreen(
             playState = audioState.playState,
             playedTime = audioState.playedTime,
             endTime = audioState.endTime,
-            initPlayer = { viewModel.initPlayer(context = context) },
             playerPlay = { viewModel.play() },
             playerStop = { viewModel.stopAudio() },
             handleUpdatePlayedTime = {
