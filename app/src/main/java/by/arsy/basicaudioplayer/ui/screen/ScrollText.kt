@@ -16,14 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import by.arsy.basicaudioplayer.HistoryStorage
+import by.arsy.basicaudioplayer.ContentStorage
 
 
 @Composable
 fun ScrollText(
-    wordList: List<HistoryStorage.TextEntity>,
-    takeText: (HistoryStorage.TextEntity) -> String,
-    currentWordIndex: Int,
+    contentItems: List<ContentStorage.ContentItem>,
+    takeText: (ContentStorage.ContentItem) -> String,
+    currentItemIndex: Int,
     scrollState: LazyListState,
     modifier: Modifier = Modifier
 ) {
@@ -38,14 +38,14 @@ fun ScrollText(
                 .fillMaxSize()
         ) {
             items(
-                items = wordList,
+                items = contentItems,
                 key = { it.endTime }
             ) {
-                val index = wordList.indexOf(it)
+                val index = contentItems.indexOf(it)
                 val wordColor = animateColorAsState(
                     targetValue = when {
-                        currentWordIndex == index -> MaterialTheme.colorScheme.primary
-                        currentWordIndex > index -> MaterialTheme.colorScheme.outlineVariant
+                        currentItemIndex == index -> MaterialTheme.colorScheme.primary
+                        currentItemIndex > index -> MaterialTheme.colorScheme.outlineVariant
                         else -> MaterialTheme.colorScheme.inversePrimary
                     },
                     animationSpec = tween(durationMillis = 300),

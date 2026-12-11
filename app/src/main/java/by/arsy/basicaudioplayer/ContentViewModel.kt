@@ -12,16 +12,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-class AudioViewModel(
+class ContentViewModel(
     val audioPlayer: AudioPlayer,
-    val historyStorage: HistoryStorage
+    val contentStorage: ContentStorage
 ) : ViewModel() {
 
     private val _audioState = MutableStateFlow(value = AudioState())
 
     val audioState = _audioState.asStateFlow()
 
-    private val _currentHistory = MutableStateFlow(value = historyStorage.defaultHistory())
+    private val _currentHistory = MutableStateFlow(value = contentStorage.defaultContent())
 
     init {
         audioPlayer.setListeners(
@@ -81,7 +81,7 @@ class AudioViewModel(
         _audioState.value = _audioState.value.copy(isPlayedTimeChangeHandle = false)
     }
 
-    fun text(): List<HistoryStorage.TextEntity> {
+    fun text(): List<ContentStorage.ContentItem> {
         return _currentHistory.value.text
     }
 

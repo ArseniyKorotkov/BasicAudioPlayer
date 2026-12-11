@@ -18,31 +18,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import by.arsy.basicaudioplayer.AudioViewModel
+import by.arsy.basicaudioplayer.ContentViewModel
 import by.arsy.basicaudioplayer.PlayState
 import kotlinx.coroutines.launch
 
 
 @Composable
-fun AudioScreen(
+fun ContentScreen(
     modifier: Modifier = Modifier,
-    viewModel: AudioViewModel
+    viewModel: ContentViewModel
 ) {
     val coroutine = rememberCoroutineScope()
     val audioState by viewModel.audioState.collectAsState()
     val activity = LocalActivity.current
     val textScroll = rememberLazyListState()
     val translateTextScroll = rememberLazyListState()
-    val currentTextIndex by remember {
+    val currentItemIndex by remember {
         derivedStateOf {
-            val index = viewModel.text().indexOfLast { it.endTime < audioState.playedTime }
+            val index = viewModel.text().indexOfFirst { it.endTime > audioState.playedTime }
             if (index < 0) 0 else index
         }
     }
 
     AutoScrollLaunch(
         scrollState = textScroll,
-        current = currentTextIndex,
+        current = currentItemIndex,
         last = viewModel.text().size,
         playState = audioState.playState,
         playedTime = audioState.playedTime,
@@ -50,7 +50,7 @@ fun AudioScreen(
     )
     AutoScrollLaunch(
         scrollState = translateTextScroll,
-        current = currentTextIndex,
+        current = currentItemIndex,
         last = viewModel.text().size,
         playState = audioState.playState,
         playedTime = audioState.playedTime,
@@ -69,17 +69,10 @@ fun AudioScreen(
     }
 
     Column(modifier = modifier) {
-        val currentWordIndex by remember {
-            derivedStateOf {
-                viewModel.text().indexOfFirst { it.endTime > audioState.playedTime }
-            }
-        }
-
-
         ScrollText(
-            wordList = viewModel.text(),
+            contentItems = viewModel.text(),
             takeText = { it.text },
-            currentWordIndex = currentWordIndex,
+            currentItemIndex = currentItemIndex,
             scrollState = textScroll,
             modifier = Modifier
                 .fillMaxWidth()
@@ -97,10 +90,10 @@ fun AudioScreen(
                 viewModel.updateAudioPlayedTime(it)
 
                 coroutine.launch {
-                    textScroll.animateScrollToItem(index = currentTextIndex)
+                    textScroll.animateScrollToItem(index = currentItemIndex)
                 }
                 coroutine.launch {
-                    translateTextScroll.animateScrollToItem(index = currentTextIndex)
+                    translateTextScroll.animateScrollToItem(index = currentItemIndex)
                 }
             },
             finishHandleUpdatePlayedTime = { viewModel.endPlayedTimeChangeHandle() },
@@ -108,9 +101,9 @@ fun AudioScreen(
         )
 
         ScrollText(
-            wordList = viewModel.text(),
+            contentItems = viewModel.text(),
             takeText = { it.translatedText },
-            currentWordIndex = currentWordIndex,
+            currentItemIndex = currentItemIndex,
             scrollState = translateTextScroll,
             modifier = Modifier
                 .fillMaxWidth()
