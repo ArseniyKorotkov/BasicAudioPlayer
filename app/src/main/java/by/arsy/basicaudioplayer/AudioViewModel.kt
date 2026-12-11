@@ -2,9 +2,6 @@ package by.arsy.basicaudioplayer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.Player
-import by.arsy.basicaudioplayer.ui.screen.AudioState
-import by.arsy.basicaudioplayer.ui.screen.PlayState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow

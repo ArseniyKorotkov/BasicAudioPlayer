@@ -7,8 +7,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import by.arsy.basicaudioplayer.AudioViewModel.Companion.LOG_TAG
-import by.arsy.basicaudioplayer.ui.screen.PlayState
-import kotlinx.coroutines.flow.update
 
 class AudioPlayer(context: Context) {
 
