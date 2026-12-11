@@ -13,9 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import by.arsy.basicaudioplayer.ContentViewModel
@@ -29,37 +27,32 @@ fun ContentScreen(
     viewModel: ContentViewModel
 ) {
     val coroutine = rememberCoroutineScope()
-    val audioState by viewModel.audioState.collectAsState()
+    val audioState by viewModel.contentState.collectAsState()
     val activity = LocalActivity.current
     val textScroll = rememberLazyListState()
     val translateTextScroll = rememberLazyListState()
-    val currentItemIndex by remember {
-        derivedStateOf {
-            val index = viewModel.text().indexOfFirst { it.endTime > audioState.playedTime }
-            if (index < 0) 0 else index
-        }
-    }
+
 
     AutoScrollLaunch(
         scrollState = textScroll,
-        current = currentItemIndex,
-        last = viewModel.text().size,
-        playState = audioState.playState,
+        current = audioState.currentContentItemIndex,
+        last = audioState.content.text.size,
+        playState = audioState.playerState,
         playedTime = audioState.playedTime,
         endTime = audioState.endTime,
     )
     AutoScrollLaunch(
         scrollState = translateTextScroll,
-        current = currentItemIndex,
-        last = viewModel.text().size,
-        playState = audioState.playState,
+        current = audioState.currentContentItemIndex,
+        last = audioState.content.text.size,
+        playState = audioState.playerState,
         playedTime = audioState.playedTime,
         endTime = audioState.endTime,
     )
 
-    DisposableEffect(key1 = audioState.playState) {
+    DisposableEffect(key1 = audioState.playerState) {
         val window = activity?.window
-        if (audioState.playState is PlayState.Running) {
+        if (audioState.playerState is PlayState.Running) {
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
@@ -70,9 +63,9 @@ fun ContentScreen(
 
     Column(modifier = modifier) {
         ScrollText(
-            contentItems = viewModel.text(),
+            contentItems = audioState.content.text,
             takeText = { it.text },
-            currentItemIndex = currentItemIndex,
+            currentItemIndex = audioState.currentContentItemIndex,
             scrollState = textScroll,
             modifier = Modifier
                 .fillMaxWidth()
@@ -80,7 +73,7 @@ fun ContentScreen(
         )
 
         PlayerDriver(
-            playState = audioState.playState,
+            playState = audioState.playerState,
             playedTime = audioState.playedTime,
             endTime = audioState.endTime,
             playerPlay = { viewModel.play() },
@@ -90,10 +83,10 @@ fun ContentScreen(
                 viewModel.updateAudioPlayedTime(it)
 
                 coroutine.launch {
-                    textScroll.animateScrollToItem(index = currentItemIndex)
+                    textScroll.animateScrollToItem(index = audioState.currentContentItemIndex)
                 }
                 coroutine.launch {
-                    translateTextScroll.animateScrollToItem(index = currentItemIndex)
+                    translateTextScroll.animateScrollToItem(index = audioState.currentContentItemIndex)
                 }
             },
             finishHandleUpdatePlayedTime = { viewModel.endPlayedTimeChangeHandle() },
@@ -101,9 +94,9 @@ fun ContentScreen(
         )
 
         ScrollText(
-            contentItems = viewModel.text(),
+            contentItems = audioState.content.text,
             takeText = { it.translatedText },
-            currentItemIndex = currentItemIndex,
+            currentItemIndex = audioState.currentContentItemIndex,
             scrollState = translateTextScroll,
             modifier = Modifier
                 .fillMaxWidth()

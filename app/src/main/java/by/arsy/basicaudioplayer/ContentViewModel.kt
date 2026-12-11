@@ -17,41 +17,41 @@ class ContentViewModel(
     val contentStorage: ContentStorage
 ) : ViewModel() {
 
-    private val _audioState = MutableStateFlow(value = AudioState())
+    private val _contentState = MutableStateFlow(
+        value = ContentState(contentStorage.defaultContent())
+    )
 
-    val audioState = _audioState.asStateFlow()
-
-    private val _currentHistory = MutableStateFlow(value = contentStorage.defaultContent())
+    val contentState = _contentState.asStateFlow()
 
     init {
         audioPlayer.setListeners(
             syncPlayer = { newState ->
-                _audioState.update { it.copy(playState = newState) }
+                _contentState.update { it.copy(playerState = newState) }
             },
             updateEndPosition = { endPosition ->
                 updateEndPosition(endPosition)
             },
             updateCurrentPositon = {
-                updateCurrentPositon(it )
+                updateCurrentPositon(currentPosition = it)
             },
             onPlayerError = {
-                _audioState.update { it.copy(playState = PlayState.Error) }
+                _contentState.update { it.copy(playerState = PlayState.Error) }
             }
         )
     }
 
     fun play() {
-        audioPlayer.play(_currentHistory.value.audioLink)
+        audioPlayer.play(_contentState.value.content.audioLink)
     }
 
     private fun updateCurrentPositon(currentPosition: () -> Long) {
         viewModelScope.launch {
-            _audioState
-                .map { it.playState }
+            _contentState
+                .map { it.playerState }
                 .distinctUntilChanged()
                 .collectLatest { playState ->
                     while (playState == PlayState.Running) {
-                        if (!_audioState.value.isPlayedTimeChangeHandle) {
+                        if (!_contentState.value.isPlayedTimeChangeHandle) {
                             updateAudioPlayedTime(currentPosition.invoke())
                         }
                         delay(duration = 200.milliseconds)
@@ -61,7 +61,9 @@ class ContentViewModel(
     }
 
     private fun updateEndPosition(endPosition: Long) {
-        _audioState.value = _audioState.value.copy(endTime = endPosition)
+        _contentState.update {
+            _contentState.value.copy(endTime = endPosition)
+        }
     }
 
     fun stopAudio() {
@@ -69,20 +71,29 @@ class ContentViewModel(
     }
 
     fun updateAudioPlayedTime(time: Long) {
-        _audioState.value = _audioState.value.copy(playedTime = time)
+        val index = _contentState.value.content.text.indexOfFirst {
+            it.endTime > time
+        }
+        _contentState.update {
+            _contentState.value.copy(
+                playedTime = time,
+                currentContentItemIndex = index
+            )
+        }
+
     }
 
     fun startPlayedTimeChangeHandle() {
-        _audioState.value = _audioState.value.copy(isPlayedTimeChangeHandle = true)
+        _contentState.update {
+            _contentState.value.copy(isPlayedTimeChangeHandle = true)
+        }
     }
 
     fun endPlayedTimeChangeHandle() {
-        audioPlayer.seekTo(positionMs = _audioState.value.playedTime)
-        _audioState.value = _audioState.value.copy(isPlayedTimeChangeHandle = false)
-    }
-
-    fun text(): List<ContentStorage.ContentItem> {
-        return _currentHistory.value.text
+        audioPlayer.seekTo(positionMs = _contentState.value.playedTime)
+        _contentState.update {
+            _contentState.value.copy(isPlayedTimeChangeHandle = false)
+        }
     }
 
     companion object {

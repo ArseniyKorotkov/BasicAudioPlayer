@@ -1,13 +1,16 @@
 package by.arsy.basicaudioplayer
 
-data class AudioState(
-    val playState: PlayState = PlayState.Paused,
+data class ContentState(
+    val content: ContentStorage.Content,
+    val currentContentItemIndex: Int = 0,
+
+    val playerState: PlayState = PlayState.Paused,
     val isPlayedTimeChangeHandle: Boolean = false,
     val playedTime: Long = 0L,
     val endTime: Long = 0L
 )
 
-sealed interface PlayState{
+sealed interface PlayState {
     object Running : PlayState
     object Loading : PlayState
     object Paused : PlayState
